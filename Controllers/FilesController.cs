@@ -8,9 +8,16 @@ namespace TestProject_MapLarge.Controllers;
 public class FilesController : ControllerBase
 {
     [HttpGet("browse")]
-    public IActionResult Browse()
+    public IActionResult Browse([FromQuery] string? path)
     {
-        var directoryPath = "./BrowsableFiles";
+        // Start with base directory
+        var baseDir = "./BrowsableFiles";
+
+        // Combine with requested path (like File.join in Ruby)
+        var directoryPath = string.IsNullOrEmpty(path)
+            ? baseDir
+            : Path.Combine(baseDir, path);
+
         var items = new List<FileItemDto>();
 
         // Get directories (like Dir.glob('*') in Ruby, but for directories only)
