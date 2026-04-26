@@ -1,0 +1,133 @@
+// Current path we're browsing
+let currentPath = '';
+
+// Load files when page loads
+document.addEventListener('DOMContentLoaded', () => {
+    loadFiles('');
+});
+
+// Fetch files from API and display them
+async function loadFiles(path) {
+    currentPath = path;
+
+    try {
+        // Call our API (like fetch('/api/files') in Rails)
+        const url = path ? `/api/files/browse?path=${encodeURIComponent(path)}` : '/api/files/browse';
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            const error = await response.json();
+            showError(error.error || 'Failed to load files');
+            return;
+        }
+
+        const files = await response.json();
+        displayFiles(files);
+        displayBreadcrumb(path);
+        hideError();
+
+    } catch (error) {
+        showError('Error connecting to server: ' + error.message);
+    }
+}
+
+// Display files in the list
+function displayFiles(files) {
+    const fileList = document.getElementById('file-list');
+
+    if (files.length === 0) {
+        fileList.innerHTML = '<p class="empty">This folder is empty</p>';
+        return;
+    }
+
+    // Build HTML for file list
+    let html = '<ul>';
+
+    files.forEach(file => {
+        const icon = file.isDirectory ? '📁' : '📄';
+        const className = file.isDirectory ? 'folder' : 'file';
+        const sizeText = file.isDirectory ? '' : ` <span class="size">(${formatFileSize(file.size)})</span>`;
+
+        html += `
+            <li class="${className}" data-path="${file.path}" data-is-directory="${file.isDirectory}">
+                <span class="icon">${icon}</span>
+                <span class="name">${file.name}</span>
+                ${sizeText}
+            </li>
+        `;
+    });
+
+    html += '</ul>';
+    fileList.innerHTML = html;
+
+    // Add click handlers
+    fileList.querySelectorAll('li').forEach(item => {
+        item.addEventListener('click', () => {
+            const path = item.getAttribute('data-path');
+            const isDirectory = item.getAttribute('data-is-directory') === 'true';
+
+            if (isDirectory) {
+                // Navigate into folder
+                loadFiles(path);
+            }
+        });
+    });
+}
+
+// Display breadcrumb navigation
+function displayBreadcrumb(path) {
+    const breadcrumb = document.getElementById('breadcrumb');
+
+    if (!path) {
+        breadcrumb.innerHTML = '<span class="crumb active">Home</span>';
+        return;
+    }
+
+    // Split path into parts
+    const parts = path.split('/').filter(p => p);
+    let html = '<span class="crumb" data-path="">Home</span>';
+
+    let currentPath = '';
+    parts.forEach((part, index) => {
+        currentPath += (currentPath ? '/' : '') + part;
+        const isLast = index === parts.length - 1;
+        const className = isLast ? 'crumb active' : 'crumb';
+
+        html += ` <span class="separator">/</span> `;
+        html += `<span class="${className}" data-path="${currentPath}">${part}</span>`;
+    });
+
+    breadcrumb.innerHTML = html;
+
+    // Add click handlers for breadcrumb navigation
+    breadcrumb.querySelectorAll('.crumb:not(.active)').forEach(crumb => {
+        crumb.addEventListener('click', () => {
+            const path = crumb.getAttribute('data-path');
+            loadFiles(path);
+        });
+    });
+}
+
+// Format file size (bytes to KB/MB)
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+// Show error message
+function showError(message) {
+    const errorDiv = document.getElementById('error');
+    errorDiv.textContent = message;
+    errorDiv.style.display = 'block';
+
+    // Hide file list
+    document.getElementById('file-list').style.display = 'none';
+}
+
+// Hide error message
+function hideError() {
+    document.getElementById('error').style.display = 'none';
+    document.getElementById('file-list').style.display = 'block';
+}

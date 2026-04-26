@@ -38,10 +38,14 @@ public class FilesController : ControllerBase
         foreach (var dir in Directory.EnumerateDirectories(directoryPath))
         {
             var dirInfo = new DirectoryInfo(dir);
+            var relativePath = string.IsNullOrEmpty(path)
+                ? dirInfo.Name
+                : Path.Combine(path, dirInfo.Name);
+
             items.Add(new FileItemDto
             {
                 Name = dirInfo.Name,
-                Path = dirInfo.Name,
+                Path = relativePath,
                 IsDirectory = true,
                 Size = 0,
                 LastModified = dirInfo.LastWriteTime
@@ -52,10 +56,14 @@ public class FilesController : ControllerBase
         foreach (var file in Directory.EnumerateFiles(directoryPath))
         {
             var fileInfo = new FileInfo(file);
+            var relativePath = string.IsNullOrEmpty(path)
+                ? fileInfo.Name
+                : Path.Combine(path, fileInfo.Name);
+
             items.Add(new FileItemDto
             {
                 Name = fileInfo.Name,
-                Path = fileInfo.Name,
+                Path = relativePath,
                 IsDirectory = false,
                 Size = fileInfo.Length,
                 LastModified = fileInfo.LastWriteTime

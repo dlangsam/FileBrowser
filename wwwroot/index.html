@@ -1,10 +1,27 @@
 ﻿<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Browser</title>
+    <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-    Hello World!
+    <div class="container">
+        <h1>📁 File Browser</h1>
+
+        <!-- Breadcrumb navigation -->
+        <div id="breadcrumb" class="breadcrumb"></div>
+
+        <!-- File list -->
+        <div id="file-list" class="file-list">
+            <p>Loading...</p>
+        </div>
+
+        <!-- Error display -->
+        <div id="error" class="error" style="display: none;"></div>
+    </div>
+
+    <script src="/app.js"></script>
 </body>
 </html>

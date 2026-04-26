@@ -13,6 +13,7 @@ namespace TestProject {
 
             app.UseHttpsRedirection();
 
+            app.UseDefaultFiles();  // Serve index.html at root
             app.UseStaticFiles();
 
             app.MapControllers();
