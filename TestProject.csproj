@@ -10,4 +10,10 @@
     <None Include="wwwroot\index.html" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="TestProject.Tests/**" />
+    <EmbeddedResource Remove="TestProject.Tests/**" />
+    <None Remove="TestProject.Tests/**" />
+  </ItemGroup>
+
 </Project>

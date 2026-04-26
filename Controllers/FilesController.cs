@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using TestProject_MapLarge.Models;
+using TestProject_MapLarge.Services;
 
 namespace TestProject_MapLarge.Controllers;
 
@@ -17,6 +18,19 @@ public class FilesController : ControllerBase
         var directoryPath = string.IsNullOrEmpty(path)
             ? baseDir
             : Path.Combine(baseDir, path);
+
+        // SECURITY: Validate path to prevent directory traversal attacks
+        var validator = new PathValidator(baseDir);
+        if (!validator.IsPathSafe(directoryPath))
+        {
+            return StatusCode(403, new { error = "Access denied: Invalid path" });
+        }
+
+        // Check if directory exists
+        if (!Directory.Exists(directoryPath))
+        {
+            return NotFound(new { error = "Directory not found" });
+        }
 
         var items = new List<FileItemDto>();
 
