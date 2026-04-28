@@ -3,9 +3,12 @@ let currentPath = '';
 
 // Load files when page loads
 document.addEventListener('DOMContentLoaded', () => {
-    loadFiles('');
     setupUpload();
     setupSearch();
+    setupRouter();
+
+    // Handle initial route
+    handleRoute();
 });
 
 // Fetch files from API and display them
@@ -71,7 +74,7 @@ function displayFiles(files) {
 
             if (isDirectory) {
                 // Navigate into folder
-                loadFiles(path);
+                navigateTo(path);
             } else {
                 // Download file
                 downloadFile(path);
@@ -109,7 +112,7 @@ function displayBreadcrumb(path) {
     breadcrumb.querySelectorAll('.crumb:not(.active)').forEach(crumb => {
         crumb.addEventListener('click', () => {
             const path = crumb.getAttribute('data-path');
-            loadFiles(path);
+            navigateTo(path);
         });
     });
 }
@@ -278,7 +281,7 @@ function setupSearch() {
     searchButton.addEventListener('click', () => {
         const query = searchInput.value.trim();
         if (query) {
-            performSearch(query);
+            searchWithQuery(query);
         }
     });
 
@@ -287,7 +290,7 @@ function setupSearch() {
         if (e.key === 'Enter') {
             const query = searchInput.value.trim();
             if (query) {
-                performSearch(query);
+                searchWithQuery(query);
             }
         }
     });
@@ -296,7 +299,7 @@ function setupSearch() {
     clearButton.addEventListener('click', () => {
         searchInput.value = '';
         clearButton.style.display = 'none';
-        loadFiles(currentPath);
+        navigateTo(currentPath);
     });
 }
 
@@ -377,7 +380,7 @@ function displaySearchResults(data) {
 
             if (isDirectory) {
                 // Navigate into folder
-                loadFiles(path);
+                navigateTo(path);
                 // Hide clear button when navigating away from search
                 document.getElementById('clear-search-button').style.display = 'none';
                 document.getElementById('search-input').value = '';
@@ -387,4 +390,50 @@ function displaySearchResults(data) {
             }
         });
     });
+}
+
+// Setup routing (deep-linking support)
+function setupRouter() {
+    // Listen for browser back/forward button
+    window.addEventListener('hashchange', handleRoute);
+}
+
+// Handle route changes
+function handleRoute() {
+    const hash = window.location.hash.slice(1); // Remove #
+
+    if (!hash || hash === '/') {
+        // Root - browse home directory
+        loadFiles('');
+        return;
+    }
+
+    // Parse hash for route and parameters
+    const [route, queryString] = hash.split('?');
+    const params = new URLSearchParams(queryString);
+
+    if (route === '/browse') {
+        const path = params.get('path') || '';
+        loadFiles(path);
+    } else if (route === '/search') {
+        const query = params.get('query') || '';
+        if (query) {
+            document.getElementById('search-input').value = query;
+            performSearch(query);
+        }
+    }
+}
+
+// Navigate to a path (updates URL)
+function navigateTo(path) {
+    if (path) {
+        window.location.hash = `#/browse?path=${encodeURIComponent(path)}`;
+    } else {
+        window.location.hash = '#/';
+    }
+}
+
+// Search with query (updates URL)
+function searchWithQuery(query) {
+    window.location.hash = `#/search?query=${encodeURIComponent(query)}`;
 }
