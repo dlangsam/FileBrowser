@@ -43,6 +43,7 @@ public class FilesController : ControllerBase
         }
 
         var items = new List<FileItemDto>();
+        var stats = new StatsDto();
 
         // Get directories (like Dir.glob('*') in Ruby, but for directories only)
         foreach (var dir in Directory.EnumerateDirectories(directoryPath))
@@ -60,6 +61,8 @@ public class FilesController : ControllerBase
                 Size = 0,
                 LastModified = dirInfo.LastWriteTime
             });
+
+            stats.TotalFolders++;
         }
 
         // Get files (like Dir.glob('*') in Ruby, but for files only)
@@ -78,9 +81,19 @@ public class FilesController : ControllerBase
                 Size = fileInfo.Length,
                 LastModified = fileInfo.LastWriteTime
             });
+
+            stats.TotalFiles++;
+            stats.TotalSize += fileInfo.Length;
         }
 
-        return Ok(items);
+        var response = new BrowseResponse
+        {
+            CurrentPath = path ?? "/",
+            Items = items,
+            Stats = stats
+        };
+
+        return Ok(response);
     }
 
     [HttpGet("download")]

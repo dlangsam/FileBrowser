@@ -61,6 +61,27 @@ h1 {
     padding: 0 4px;
 }
 
+/* Stats panel */
+.stats {
+    background: #e7f3ff;
+    padding: 12px 16px;
+    border-radius: 4px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    color: #495057;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.stats .stat-item {
+    font-weight: 500;
+}
+
+.stats .stat-separator {
+    color: #adb5bd;
+}
+
 /* File list */
 .file-list {
     min-height: 200px;

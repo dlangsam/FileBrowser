@@ -35,9 +35,13 @@ public class FilesControllerTests : IDisposable
         // Assert
         Assert.NotNull(result);
         Assert.Equal(200, result.StatusCode);
-        var items = result.Value as List<TestProject_MapLarge.Models.FileItemDto>;
-        Assert.NotNull(items);
-        Assert.True(items.Count >= 2); // At least test.txt and TestFolder
+        var response = result.Value as TestProject_MapLarge.Models.BrowseResponse;
+        Assert.NotNull(response);
+        Assert.NotNull(response.Items);
+        Assert.True(response.Items.Count >= 2); // At least test.txt and TestFolder
+        Assert.NotNull(response.Stats);
+        Assert.True(response.Stats.TotalFiles >= 1);
+        Assert.True(response.Stats.TotalFolders >= 1);
     }
 
     [Fact]

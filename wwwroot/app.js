@@ -21,9 +21,10 @@ async function loadFiles(path) {
             return;
         }
 
-        const files = await response.json();
-        displayFiles(files);
+        const data = await response.json();
+        displayFiles(data.items);
         displayBreadcrumb(path);
+        displayStats(data.stats);
         hideError();
 
     } catch (error) {
@@ -35,7 +36,7 @@ async function loadFiles(path) {
 function displayFiles(files) {
     const fileList = document.getElementById('file-list');
 
-    if (files.length === 0) {
+    if (!files || files.length === 0) {
         fileList.innerHTML = '<p class="empty">This folder is empty</p>';
         return;
     }
@@ -109,6 +110,24 @@ function displayBreadcrumb(path) {
             loadFiles(path);
         });
     });
+}
+
+// Display stats panel
+function displayStats(stats) {
+    const statsDiv = document.getElementById('stats');
+
+    if (!stats) {
+        statsDiv.innerHTML = '';
+        return;
+    }
+
+    statsDiv.innerHTML = `
+        <span class="stat-item">📄 ${stats.totalFiles} file${stats.totalFiles !== 1 ? 's' : ''}</span>
+        <span class="stat-separator">•</span>
+        <span class="stat-item">📁 ${stats.totalFolders} folder${stats.totalFolders !== 1 ? 's' : ''}</span>
+        <span class="stat-separator">•</span>
+        <span class="stat-item">💾 ${formatFileSize(stats.totalSize)}</span>
+    `;
 }
 
 // Format file size (bytes to KB/MB)
