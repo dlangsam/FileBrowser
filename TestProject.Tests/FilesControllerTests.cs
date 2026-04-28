@@ -1,0 +1,129 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using TestProject_MapLarge.Configuration;
+using TestProject_MapLarge.Controllers;
+
+namespace TestProject.Tests;
+
+public class FilesControllerTests : IDisposable
+{
+    private readonly string _testDirectory;
+    private readonly FilesController _controller;
+
+    public FilesControllerTests()
+    {
+        // Create temporary test directory
+        _testDirectory = Path.Combine(Path.GetTempPath(), "FileBrowserTests_" + Guid.NewGuid());
+        Directory.CreateDirectory(_testDirectory);
+
+        // Create test files
+        Directory.CreateDirectory(Path.Combine(_testDirectory, "TestFolder"));
+        File.WriteAllText(Path.Combine(_testDirectory, "test.txt"), "Test content");
+        File.WriteAllText(Path.Combine(_testDirectory, "TestFolder", "nested.txt"), "Nested content");
+
+        // Setup controller with test directory
+        var options = Options.Create(new FileSystemOptions { HomeDirectory = _testDirectory });
+        _controller = new FilesController(options);
+    }
+
+    [Fact]
+    public void Browse_RootDirectory_ReturnsItems()
+    {
+        // Act
+        var result = _controller.Browse(null) as OkObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(200, result.StatusCode);
+        var items = result.Value as List<TestProject_MapLarge.Models.FileItemDto>;
+        Assert.NotNull(items);
+        Assert.True(items.Count >= 2); // At least test.txt and TestFolder
+    }
+
+    [Fact]
+    public void Browse_ValidSubdirectory_ReturnsItems()
+    {
+        // Act
+        var result = _controller.Browse("TestFolder") as OkObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(200, result.StatusCode);
+    }
+
+    [Fact]
+    public void Browse_DirectoryTraversal_ReturnsForbidden()
+    {
+        // Act
+        var result = _controller.Browse("../../../etc") as ObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(403, result.StatusCode);
+    }
+
+    [Fact]
+    public void Browse_NonExistentDirectory_ReturnsNotFound()
+    {
+        // Act
+        var result = _controller.Browse("DoesNotExist") as NotFoundObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(404, result.StatusCode);
+    }
+
+    [Fact]
+    public void Download_ValidFile_ReturnsFile()
+    {
+        // Act
+        var result = _controller.Download("test.txt") as FileStreamResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal("application/octet-stream", result.ContentType);
+        Assert.Equal("test.txt", result.FileDownloadName);
+    }
+
+    [Fact]
+    public void Download_DirectoryTraversal_ReturnsForbidden()
+    {
+        // Act
+        var result = _controller.Download("../../../etc/passwd") as ObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(403, result.StatusCode);
+    }
+
+    [Fact]
+    public void Download_NonExistentFile_ReturnsNotFound()
+    {
+        // Act
+        var result = _controller.Download("doesnotexist.txt") as NotFoundObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(404, result.StatusCode);
+    }
+
+    [Fact]
+    public void Download_EmptyPath_ReturnsBadRequest()
+    {
+        // Act
+        var result = _controller.Download("") as BadRequestObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(400, result.StatusCode);
+    }
+
+    public void Dispose()
+    {
+        // Cleanup test directory
+        if (Directory.Exists(_testDirectory))
+        {
+            Directory.Delete(_testDirectory, recursive: true);
+        }
+    }
+}

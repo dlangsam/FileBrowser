@@ -82,4 +82,37 @@ public class FilesController : ControllerBase
 
         return Ok(items);
     }
+
+    [HttpGet("download")]
+    public IActionResult Download([FromQuery] string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return BadRequest(new { error = "Path parameter is required" });
+        }
+
+        // Combine with base directory
+        var filePath = Path.Combine(_baseDirectory, path);
+
+        // SECURITY: Validate path
+        var validator = new PathValidator(_baseDirectory);
+        if (!validator.IsPathSafe(filePath))
+        {
+            return StatusCode(403, new { error = "Access denied: Invalid path" });
+        }
+
+        // Check if file exists
+        if (!System.IO.File.Exists(filePath))
+        {
+            return NotFound(new { error = "File not found" });
+        }
+
+        // Get file info for content type detection
+        var fileInfo = new FileInfo(filePath);
+        var fileName = fileInfo.Name;
+
+        // Return file as download
+        var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
+        return File(fileStream, "application/octet-stream", fileName);
+    }
 }

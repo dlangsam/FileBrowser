@@ -90,6 +90,14 @@ h1 {
     background-color: #f8f9fa;
 }
 
+.file-list li.file {
+    cursor: pointer;
+}
+
+.file-list li.file:hover {
+    background-color: #f8f9fa;
+}
+
 .file-list li .icon {
     margin-right: 12px;
     font-size: 20px;

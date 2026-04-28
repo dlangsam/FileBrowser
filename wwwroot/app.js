@@ -69,6 +69,9 @@ function displayFiles(files) {
             if (isDirectory) {
                 // Navigate into folder
                 loadFiles(path);
+            } else {
+                // Download file
+                downloadFile(path);
             }
         });
     });
@@ -130,4 +133,18 @@ function showError(message) {
 function hideError() {
     document.getElementById('error').style.display = 'none';
     document.getElementById('file-list').style.display = 'block';
+}
+
+// Download a file
+function downloadFile(path) {
+    // Create download URL
+    const url = `/api/files/download?path=${encodeURIComponent(path)}`;
+
+    // Trigger download by creating a temporary link
+    const downloadLink = document.createElement('a');
+    downloadLink.href = url;
+    downloadLink.download = '';  // Trigger download
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
 }
