@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.Features;
 using TestProject_MapLarge.Configuration;
 
 namespace TestProject {
@@ -12,6 +13,12 @@ namespace TestProject {
             // Configure FileSystem options from appsettings.json
             builder.Services.Configure<FileSystemOptions>(
                 builder.Configuration.GetSection("FileSystem"));
+
+            // Configure form options for file upload
+            builder.Services.Configure<FormOptions>(options =>
+            {
+                options.MultipartBodyLengthLimit = 100 * 1024 * 1024; // 100MB
+            });
 
             var app = builder.Build();
 

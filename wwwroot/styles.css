@@ -61,17 +61,25 @@ h1 {
     padding: 0 4px;
 }
 
-/* Stats panel */
+/* Stats row - stats and upload inline */
+.stats-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
 .stats {
     background: #e7f3ff;
     padding: 12px 16px;
     border-radius: 4px;
-    margin-bottom: 20px;
     font-size: 14px;
     color: #495057;
     display: flex;
     align-items: center;
     gap: 8px;
+    flex: 1;
 }
 
 .stats .stat-item {
@@ -80,6 +88,90 @@ h1 {
 
 .stats .stat-separator {
     color: #adb5bd;
+}
+
+/* Upload section */
+.upload-section {
+    display: flex;
+    align-items: center;
+}
+
+.upload-button {
+    background: #007bff;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background-color 0.2s;
+    white-space: nowrap;
+}
+
+.upload-button:hover {
+    background: #0056b3;
+}
+
+/* Toast notifications */
+.toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: white;
+    padding: 16px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    font-size: 14px;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+    z-index: 1000;
+    max-width: 400px;
+    border: 2px solid #ddd;
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
+.toast.success {
+    background: white;
+    border: 2px solid #28a745;
+}
+
+.toast.error {
+    background: white;
+    border: 2px solid #dc3545;
+}
+
+.toast.info {
+    background: white;
+    border: 2px solid #007bff;
+}
+
+.toast-label {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.toast.success .toast-label {
+    color: #28a745;
+}
+
+.toast.error .toast-label {
+    color: #dc3545;
+}
+
+.toast.info .toast-label {
+    color: #007bff;
+}
+
+.toast-message {
+    color: #333;
 }
 
 /* File list */

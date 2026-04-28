@@ -13,8 +13,15 @@
         <!-- Breadcrumb navigation -->
         <div id="breadcrumb" class="breadcrumb"></div>
 
-        <!-- Stats panel -->
-        <div id="stats" class="stats"></div>
+        <!-- Stats panel with upload button -->
+        <div class="stats-row">
+            <div id="stats" class="stats"></div>
+            <div class="upload-section">
+                <input type="file" id="file-input" style="display: none;" multiple
+                       accept=".txt,.pdf,.docx,.xlsx,.jpg,.jpeg,.png,.gif,.bmp">
+                <button id="upload-button" class="upload-button">📤 Upload Files</button>
+            </div>
+        </div>
 
         <!-- File list -->
         <div id="file-list" class="file-list">
@@ -24,6 +31,9 @@
         <!-- Error display -->
         <div id="error" class="error" style="display: none;"></div>
     </div>
+
+    <!-- Toast notifications -->
+    <div id="toast" class="toast"></div>
 
     <script src="/app.js"></script>
 </body>

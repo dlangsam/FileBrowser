@@ -11,11 +11,13 @@ namespace TestProject_MapLarge.Controllers;
 public class FilesController : ControllerBase
 {
     private readonly string _baseDirectory;
+    private readonly FileSystemOptions _fileSystemOptions;
 
     // Constructor - dependency injection happens here
     public FilesController(IOptions<FileSystemOptions> options)
     {
-        _baseDirectory = options.Value.HomeDirectory;
+        _fileSystemOptions = options.Value;
+        _baseDirectory = _fileSystemOptions.HomeDirectory;
     }
 
     [HttpGet("browse")]
@@ -127,5 +129,89 @@ public class FilesController : ControllerBase
         // Return file as download
         var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
         return File(fileStream, "application/octet-stream", fileName);
+    }
+
+    [HttpPost("upload")]
+    public async Task<IActionResult> Upload([FromForm] IFormFile file, [FromForm] string? path)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { error = "No file provided" });
+        }
+
+        // Validate file size
+        if (file.Length > _fileSystemOptions.MaxUploadSizeBytes)
+        {
+            var maxSizeMB = _fileSystemOptions.MaxUploadSizeBytes / (1024 * 1024);
+            return BadRequest(new { error = $"File size exceeds maximum allowed size of {maxSizeMB} MB" });
+        }
+
+        // Validate file extension
+        var extension = Path.GetExtension(file.FileName).ToLower();
+        if (!_fileSystemOptions.AllowedExtensions.Contains(extension))
+        {
+            return BadRequest(new {
+                error = $"File type '{extension}' is not allowed",
+                allowedTypes = string.Join(", ", _fileSystemOptions.AllowedExtensions)
+            });
+        }
+
+        // Build target directory path
+        var targetDirectory = string.IsNullOrEmpty(path)
+            ? _baseDirectory
+            : Path.Combine(_baseDirectory, path);
+
+        // SECURITY: Validate path
+        var validator = new PathValidator(_baseDirectory);
+        if (!validator.IsPathSafe(targetDirectory))
+        {
+            return StatusCode(403, new { error = "Access denied: Invalid path" });
+        }
+
+        // Check if directory exists
+        if (!Directory.Exists(targetDirectory))
+        {
+            return NotFound(new { error = "Directory not found" });
+        }
+
+        // Sanitize filename
+        var sanitizedFileName = SanitizeFileName(file.FileName);
+        var targetFilePath = Path.Combine(targetDirectory, sanitizedFileName);
+
+        // Handle duplicate filenames
+        if (System.IO.File.Exists(targetFilePath))
+        {
+            var nameWithoutExt = Path.GetFileNameWithoutExtension(sanitizedFileName);
+            var ext = Path.GetExtension(sanitizedFileName);
+            var counter = 1;
+
+            while (System.IO.File.Exists(targetFilePath))
+            {
+                sanitizedFileName = $"{nameWithoutExt}_{counter}{ext}";
+                targetFilePath = Path.Combine(targetDirectory, sanitizedFileName);
+                counter++;
+            }
+        }
+
+        // Save file
+        using (var stream = new FileStream(targetFilePath, FileMode.Create))
+        {
+            await file.CopyToAsync(stream);
+        }
+
+        return Ok(new
+        {
+            message = "File uploaded successfully",
+            fileName = sanitizedFileName,
+            path = string.IsNullOrEmpty(path) ? sanitizedFileName : Path.Combine(path, sanitizedFileName)
+        });
+    }
+
+    // Helper method to sanitize filenames
+    private string SanitizeFileName(string fileName)
+    {
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var sanitized = string.Join("_", fileName.Split(invalidChars, StringSplitOptions.RemoveEmptyEntries));
+        return string.IsNullOrWhiteSpace(sanitized) ? "file" : sanitized;
     }
 }

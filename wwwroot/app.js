@@ -4,6 +4,7 @@ let currentPath = '';
 // Load files when page loads
 document.addEventListener('DOMContentLoaded', () => {
     loadFiles('');
+    setupUpload();
 });
 
 // Fetch files from API and display them
@@ -166,4 +167,102 @@ function downloadFile(path) {
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
+}
+
+// Setup upload functionality
+function setupUpload() {
+    const uploadButton = document.getElementById('upload-button');
+    const fileInput = document.getElementById('file-input');
+
+    uploadButton.addEventListener('click', () => {
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+        const files = e.target.files;
+        if (files.length === 0) return;
+
+        // Validate file types
+        const allowedExtensions = ['.txt', '.pdf', '.docx', '.xlsx', '.jpg', '.jpeg', '.png', '.gif', '.bmp'];
+        const invalidFiles = [];
+
+        for (let file of files) {
+            const extension = '.' + file.name.split('.').pop().toLowerCase();
+            if (!allowedExtensions.includes(extension)) {
+                invalidFiles.push(file.name);
+            }
+        }
+
+        if (invalidFiles.length > 0) {
+            showToast(`Invalid file type(s): ${invalidFiles.join(', ')}. Allowed: ${allowedExtensions.join(', ')}`, 'error');
+            fileInput.value = ''; // Reset input
+            return;
+        }
+
+        await uploadFiles(files);
+        fileInput.value = ''; // Reset input
+    });
+}
+
+// Upload files to current directory
+async function uploadFiles(files) {
+    showToast(`Uploading ${files.length} file(s)...`, 'info');
+
+    try {
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+
+            const formData = new FormData();
+            formData.append('file', file);
+            if (currentPath) {
+                formData.append('path', currentPath);
+            }
+
+            const response = await fetch('/api/files/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                let errorMessage = `Upload failed (${response.status})`;
+                try {
+                    const error = await response.json();
+                    errorMessage = error.error || errorMessage;
+                } catch (e) {
+                    // Response wasn't JSON, use status text
+                    errorMessage = response.statusText || errorMessage;
+                }
+                throw new Error(errorMessage);
+            }
+        }
+
+        // Success - reload files
+        showToast(`✓ Uploaded ${files.length} file(s) successfully`, 'success');
+        loadFiles(currentPath);
+
+    } catch (error) {
+        showToast(`✗ Upload failed: ${error.message}`, 'error');
+    }
+}
+
+// Show toast notification
+function showToast(message, type = 'info') {
+    const toast = document.getElementById('toast');
+
+    // Determine label based on type
+    let label = 'Info';
+    if (type === 'success') label = 'Success';
+    if (type === 'error') label = 'Error';
+
+    // Structure: label (colored) + message (black)
+    toast.innerHTML = `
+        <div class="toast-label">${label}</div>
+        <div class="toast-message">${message}</div>
+    `;
+
+    toast.className = `toast ${type} show`;
+
+    setTimeout(() => {
+        toast.className = 'toast';
+    }, type === 'error' ? 5000 : 3000);
 }
