@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using TestProject_MapLarge.Configuration;
 using TestProject_MapLarge.Models;
 using TestProject_MapLarge.Services;
 
@@ -8,11 +10,19 @@ namespace TestProject_MapLarge.Controllers;
 [Route("api/[controller]")]
 public class FilesController : ControllerBase
 {
+    private readonly string _baseDirectory;
+
+    // Constructor - dependency injection happens here
+    public FilesController(IOptions<FileSystemOptions> options)
+    {
+        _baseDirectory = options.Value.HomeDirectory;
+    }
+
     [HttpGet("browse")]
     public IActionResult Browse([FromQuery] string? path)
     {
-        // Start with base directory
-        var baseDir = "./BrowsableFiles";
+        // Use configured base directory instead of hardcoded value
+        var baseDir = _baseDirectory;
 
         // Combine with requested path (like File.join in Ruby)
         var directoryPath = string.IsNullOrEmpty(path)

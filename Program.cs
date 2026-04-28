@@ -1,3 +1,5 @@
+using TestProject_MapLarge.Configuration;
+
 namespace TestProject {
     public class Program {
         public static void Main(string[] args) {
@@ -6,6 +8,10 @@ namespace TestProject {
             // Add services to the container.
 
             builder.Services.AddControllers();
+
+            // Configure FileSystem options from appsettings.json
+            builder.Services.Configure<FileSystemOptions>(
+                builder.Configuration.GetSection("FileSystem"));
 
             var app = builder.Build();
 
