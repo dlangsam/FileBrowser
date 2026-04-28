@@ -207,6 +207,101 @@ public class FilesController : ControllerBase
         });
     }
 
+    [HttpGet("search")]
+    public IActionResult Search([FromQuery] string query, [FromQuery] string? path)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return BadRequest(new { error = "Query parameter is required" });
+        }
+
+        // Build search directory path
+        var searchDirectory = string.IsNullOrEmpty(path)
+            ? _baseDirectory
+            : Path.Combine(_baseDirectory, path);
+
+        // SECURITY: Validate path
+        var validator = new PathValidator(_baseDirectory);
+        if (!validator.IsPathSafe(searchDirectory))
+        {
+            return StatusCode(403, new { error = "Access denied: Invalid path" });
+        }
+
+        // Check if directory exists
+        if (!Directory.Exists(searchDirectory))
+        {
+            return NotFound(new { error = "Directory not found" });
+        }
+
+        // Search recursively
+        var results = new List<FileItemDto>();
+        SearchRecursive(searchDirectory, query.ToLower(), path ?? string.Empty, results);
+
+        return Ok(new SearchResponse
+        {
+            Query = query,
+            SearchPath = path ?? "/",
+            Results = results.OrderBy(r => r.Name).ToList(),
+            TotalResults = results.Count
+        });
+    }
+
+    // Recursive search helper
+    private void SearchRecursive(string directory, string query, string relativePath, List<FileItemDto> results)
+    {
+        try
+        {
+            // Search files
+            foreach (var file in Directory.EnumerateFiles(directory))
+            {
+                var fileInfo = new FileInfo(file);
+                if (fileInfo.Name.ToLower().Contains(query))
+                {
+                    var itemRelativePath = string.IsNullOrEmpty(relativePath)
+                        ? fileInfo.Name
+                        : Path.Combine(relativePath, Path.GetRelativePath(Path.Combine(_baseDirectory, relativePath), file));
+
+                    results.Add(new FileItemDto
+                    {
+                        Name = fileInfo.Name,
+                        Path = itemRelativePath.Replace("\\", "/"),
+                        IsDirectory = false,
+                        Size = fileInfo.Length,
+                        LastModified = fileInfo.LastWriteTime
+                    });
+                }
+            }
+
+            // Search directories
+            foreach (var dir in Directory.EnumerateDirectories(directory))
+            {
+                var dirInfo = new DirectoryInfo(dir);
+                if (dirInfo.Name.ToLower().Contains(query))
+                {
+                    var itemRelativePath = string.IsNullOrEmpty(relativePath)
+                        ? dirInfo.Name
+                        : Path.Combine(relativePath, Path.GetRelativePath(Path.Combine(_baseDirectory, relativePath), dir));
+
+                    results.Add(new FileItemDto
+                    {
+                        Name = dirInfo.Name,
+                        Path = itemRelativePath.Replace("\\", "/"),
+                        IsDirectory = true,
+                        Size = 0,
+                        LastModified = dirInfo.LastWriteTime
+                    });
+                }
+
+                // Recurse into subdirectory
+                SearchRecursive(dir, query, relativePath, results);
+            }
+        }
+        catch
+        {
+            // Skip directories we can't access
+        }
+    }
+
     // Helper method to sanitize filenames
     private string SanitizeFileName(string fileName)
     {
