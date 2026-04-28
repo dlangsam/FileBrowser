@@ -5,6 +5,7 @@ let currentPath = '';
 document.addEventListener('DOMContentLoaded', () => {
     loadFiles('');
     setupUpload();
+    setupSearch();
 });
 
 // Fetch files from API and display them
@@ -265,4 +266,125 @@ function showToast(message, type = 'info') {
     setTimeout(() => {
         toast.className = 'toast';
     }, type === 'error' ? 5000 : 3000);
+}
+
+// Setup search functionality
+function setupSearch() {
+    const searchInput = document.getElementById('search-input');
+    const searchButton = document.getElementById('search-button');
+    const clearButton = document.getElementById('clear-search-button');
+
+    // Search button click
+    searchButton.addEventListener('click', () => {
+        const query = searchInput.value.trim();
+        if (query) {
+            performSearch(query);
+        }
+    });
+
+    // Enter key in search input
+    searchInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            const query = searchInput.value.trim();
+            if (query) {
+                performSearch(query);
+            }
+        }
+    });
+
+    // Clear button click
+    clearButton.addEventListener('click', () => {
+        searchInput.value = '';
+        clearButton.style.display = 'none';
+        loadFiles(currentPath);
+    });
+}
+
+// Perform search
+async function performSearch(query) {
+    try {
+        const url = `/api/files/search?query=${encodeURIComponent(query)}&path=${encodeURIComponent(currentPath)}`;
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            let errorMessage = `Search failed (${response.status})`;
+            try {
+                const error = await response.json();
+                errorMessage = error.error || errorMessage;
+            } catch (e) {
+                errorMessage = response.statusText || errorMessage;
+            }
+            showError(errorMessage);
+            return;
+        }
+
+        const data = await response.json();
+        displaySearchResults(data);
+        hideError();
+
+        // Show clear button
+        document.getElementById('clear-search-button').style.display = 'block';
+
+    } catch (error) {
+        showError('Error connecting to server: ' + error.message);
+    }
+}
+
+// Display search results
+function displaySearchResults(data) {
+    const fileList = document.getElementById('file-list');
+    const breadcrumb = document.getElementById('breadcrumb');
+    const statsDiv = document.getElementById('stats');
+
+    // Update breadcrumb to show search mode
+    breadcrumb.innerHTML = `<span class="crumb active">Search results for "${data.query}"</span>`;
+
+    // Update stats to show result count
+    statsDiv.innerHTML = `<span class="stat-item">🔍 ${data.totalResults} result${data.totalResults !== 1 ? 's' : ''} found</span>`;
+
+    // Display results
+    if (!data.results || data.results.length === 0) {
+        fileList.innerHTML = '<p class="empty">No results found</p>';
+        return;
+    }
+
+    // Build HTML for search results (similar to displayFiles but with file path)
+    let html = '<ul>';
+
+    data.results.forEach(file => {
+        const icon = file.isDirectory ? '📁' : '📄';
+        const className = file.isDirectory ? 'folder' : 'file';
+        const sizeText = file.isDirectory ? '' : ` <span class="size">(${formatFileSize(file.size)})</span>`;
+
+        html += `
+            <li class="${className}" data-path="${file.path}" data-is-directory="${file.isDirectory}">
+                <span class="icon">${icon}</span>
+                <span class="name">${file.name}</span>
+                ${sizeText}
+                <span class="file-path">${file.path}</span>
+            </li>
+        `;
+    });
+
+    html += '</ul>';
+    fileList.innerHTML = html;
+
+    // Add click handlers
+    fileList.querySelectorAll('li').forEach(item => {
+        item.addEventListener('click', () => {
+            const path = item.getAttribute('data-path');
+            const isDirectory = item.getAttribute('data-is-directory') === 'true';
+
+            if (isDirectory) {
+                // Navigate into folder
+                loadFiles(path);
+                // Hide clear button when navigating away from search
+                document.getElementById('clear-search-button').style.display = 'none';
+                document.getElementById('search-input').value = '';
+            } else {
+                // Download file
+                downloadFile(path);
+            }
+        });
+    });
 }

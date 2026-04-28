@@ -122,6 +122,72 @@ public class FilesControllerTests : IDisposable
         Assert.Equal(400, result.StatusCode);
     }
 
+    [Fact]
+    public void Search_ValidQuery_ReturnsResults()
+    {
+        // Act
+        var result = _controller.Search("test", null) as OkObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(200, result.StatusCode);
+        var response = result.Value as TestProject_MapLarge.Models.SearchResponse;
+        Assert.NotNull(response);
+        Assert.Equal("test", response.Query);
+        Assert.NotNull(response.Results);
+        Assert.True(response.Results.Count >= 1); // Should find test.txt and TestFolder
+        Assert.Equal(response.Results.Count, response.TotalResults);
+    }
+
+    [Fact]
+    public void Search_NoResults_ReturnsEmptyList()
+    {
+        // Act
+        var result = _controller.Search("nonexistentfile12345", null) as OkObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(200, result.StatusCode);
+        var response = result.Value as TestProject_MapLarge.Models.SearchResponse;
+        Assert.NotNull(response);
+        Assert.Equal("nonexistentfile12345", response.Query);
+        Assert.Empty(response.Results);
+        Assert.Equal(0, response.TotalResults);
+    }
+
+    [Fact]
+    public void Search_EmptyQuery_ReturnsBadRequest()
+    {
+        // Act
+        var result = _controller.Search("", null) as BadRequestObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(400, result.StatusCode);
+    }
+
+    [Fact]
+    public void Search_DirectoryTraversal_ReturnsForbidden()
+    {
+        // Act
+        var result = _controller.Search("test", "../../../etc") as ObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(403, result.StatusCode);
+    }
+
+    [Fact]
+    public void Search_NonExistentDirectory_ReturnsNotFound()
+    {
+        // Act
+        var result = _controller.Search("test", "DoesNotExist") as NotFoundObjectResult;
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(404, result.StatusCode);
+    }
+
     public void Dispose()
     {
         // Cleanup test directory

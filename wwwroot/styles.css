@@ -61,6 +61,61 @@ h1 {
     padding: 0 4px;
 }
 
+/* Search bar */
+.search-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.search-bar input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.search-bar input:focus {
+    outline: none;
+    border-color: #007bff;
+}
+
+.search-bar button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.search-bar #search-button {
+    background: #007bff;
+    color: white;
+}
+
+.search-bar #search-button:hover {
+    background: #0056b3;
+}
+
+.search-bar #clear-search-button {
+    background: #6c757d;
+    color: white;
+}
+
+.search-bar #clear-search-button:hover {
+    background: #5a6268;
+}
+
+.file-list li .file-path {
+    color: #6c757d;
+    font-size: 12px;
+    font-style: italic;
+    margin-left: 8px;
+}
+
 /* Stats row - stats and upload inline */
 .stats-row {
     display: flex;
