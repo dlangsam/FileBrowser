@@ -316,6 +316,14 @@ function setupSearch() {
         clearButton.style.display = 'none';
         navigateTo(currentPath);
     });
+
+    // Auto-clear when search input is emptied
+    searchInput.addEventListener('input', () => {
+        if (searchInput.value.trim() === '') {
+            clearButton.style.display = 'none';
+            navigateTo(currentPath);
+        }
+    });
 }
 
 // Perform search
