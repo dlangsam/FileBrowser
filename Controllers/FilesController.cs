@@ -13,7 +13,6 @@ public class FilesController : ControllerBase
     private readonly string _baseDirectory;
     private readonly FileSystemOptions _fileSystemOptions;
 
-    // Constructor - dependency injection happens here
     public FilesController(IOptions<FileSystemOptions> options)
     {
         _fileSystemOptions = options.Value;
@@ -23,16 +22,12 @@ public class FilesController : ControllerBase
     [HttpGet("browse")]
     public IActionResult Browse([FromQuery] string? path)
     {
-        // Use configured base directory instead of hardcoded value
-        var baseDir = _baseDirectory;
-
-        // Combine with requested path (like File.join in Ruby)
         var directoryPath = string.IsNullOrEmpty(path)
-            ? baseDir
-            : Path.Combine(baseDir, path);
+            ? _baseDirectory
+            : Path.Combine(_baseDirectory, path);
 
         // SECURITY: Validate path to prevent directory traversal attacks
-        var validator = new PathValidator(baseDir);
+        var validator = new PathValidator(_baseDirectory);
         if (!validator.IsPathSafe(directoryPath))
         {
             return StatusCode(403, new { error = "Access denied: Invalid path" });
@@ -47,7 +42,6 @@ public class FilesController : ControllerBase
         var items = new List<FileItemDto>();
         var stats = new StatsDto();
 
-        // Get directories (like Dir.glob('*') in Ruby, but for directories only)
         foreach (var dir in Directory.EnumerateDirectories(directoryPath))
         {
             var dirInfo = new DirectoryInfo(dir);
@@ -67,7 +61,6 @@ public class FilesController : ControllerBase
             stats.TotalFolders++;
         }
 
-        // Get files (like Dir.glob('*') in Ruby, but for files only)
         foreach (var file in Directory.EnumerateFiles(directoryPath))
         {
             var fileInfo = new FileInfo(file);
@@ -292,13 +285,20 @@ public class FilesController : ControllerBase
                     });
                 }
 
-                // Recurse into subdirectory
-                SearchRecursive(dir, query, relativePath, results);
+                // Recurse into subdirectory with updated relative path
+                var subRelativePath = string.IsNullOrEmpty(relativePath)
+                    ? dirInfo.Name
+                    : Path.Combine(relativePath, dirInfo.Name);
+                SearchRecursive(dir, query, subRelativePath, results);
             }
         }
-        catch
+        catch (UnauthorizedAccessException)
         {
-            // Skip directories we can't access
+            // Skip directories we don't have permission to access
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Skip directories that were deleted during enumeration
         }
     }
 

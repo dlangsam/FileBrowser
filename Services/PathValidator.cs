@@ -13,6 +13,11 @@ public class PathValidator
     public bool IsPathSafe(string requestedPath)
     {
         var requestedPathFull = Path.GetFullPath(requestedPath);
-        return requestedPathFull.StartsWith(_baseDirectory, StringComparison.OrdinalIgnoreCase);
+        var normalizedBase = _baseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var normalizedRequested = requestedPathFull.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        // Check exact match or starts with base + separator to prevent "/files_evil" bypass
+        return normalizedRequested.Equals(normalizedBase, StringComparison.OrdinalIgnoreCase) ||
+               normalizedRequested.StartsWith(normalizedBase + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 }

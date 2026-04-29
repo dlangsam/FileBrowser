@@ -1,6 +1,16 @@
 // Current path we're browsing
 let currentPath = '';
 
+// Escape HTML to prevent XSS
+function escapeHtml(unsafe) {
+    return unsafe
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
 // Load files when page loads
 document.addEventListener('DOMContentLoaded', () => {
     setupUpload();
@@ -16,13 +26,18 @@ async function loadFiles(path) {
     currentPath = path;
 
     try {
-        // Call our API (like fetch('/api/files') in Rails)
         const url = path ? `/api/files/browse?path=${encodeURIComponent(path)}` : '/api/files/browse';
         const response = await fetch(url);
 
         if (!response.ok) {
-            const error = await response.json();
-            showError(error.error || 'Failed to load files');
+            let errorMessage = `Failed to load files (${response.status})`;
+            try {
+                const error = await response.json();
+                errorMessage = error.error || errorMessage;
+            } catch (e) {
+                errorMessage = response.statusText || errorMessage;
+            }
+            showError(errorMessage);
             return;
         }
 
@@ -55,9 +70,9 @@ function displayFiles(files) {
         const sizeText = file.isDirectory ? '' : ` <span class="size">(${formatFileSize(file.size)})</span>`;
 
         html += `
-            <li class="${className}" data-path="${file.path}" data-is-directory="${file.isDirectory}">
+            <li class="${className}" data-path="${escapeHtml(file.path)}" data-is-directory="${file.isDirectory}">
                 <span class="icon">${icon}</span>
-                <span class="name">${file.name}</span>
+                <span class="name">${escapeHtml(file.name)}</span>
                 ${sizeText}
             </li>
         `;
@@ -96,14 +111,14 @@ function displayBreadcrumb(path) {
     const parts = path.split('/').filter(p => p);
     let html = '<span class="crumb" data-path="">Home</span>';
 
-    let currentPath = '';
+    let pathBuilder = '';
     parts.forEach((part, index) => {
-        currentPath += (currentPath ? '/' : '') + part;
+        pathBuilder += (pathBuilder ? '/' : '') + part;
         const isLast = index === parts.length - 1;
         const className = isLast ? 'crumb active' : 'crumb';
 
         html += ` <span class="separator">/</span> `;
-        html += `<span class="${className}" data-path="${currentPath}">${part}</span>`;
+        html += `<span class="${className}" data-path="${escapeHtml(pathBuilder)}">${escapeHtml(part)}</span>`;
     });
 
     breadcrumb.innerHTML = html;
@@ -340,7 +355,7 @@ function displaySearchResults(data) {
     const statsDiv = document.getElementById('stats');
 
     // Update breadcrumb to show search mode
-    breadcrumb.innerHTML = `<span class="crumb active">Search results for "${data.query}"</span>`;
+    breadcrumb.innerHTML = `<span class="crumb active">Search results for "${escapeHtml(data.query)}"</span>`;
 
     // Update stats to show result count
     statsDiv.innerHTML = `<span class="stat-item">🔍 ${data.totalResults} result${data.totalResults !== 1 ? 's' : ''} found</span>`;
@@ -360,11 +375,11 @@ function displaySearchResults(data) {
         const sizeText = file.isDirectory ? '' : ` <span class="size">(${formatFileSize(file.size)})</span>`;
 
         html += `
-            <li class="${className}" data-path="${file.path}" data-is-directory="${file.isDirectory}">
+            <li class="${className}" data-path="${escapeHtml(file.path)}" data-is-directory="${file.isDirectory}">
                 <span class="icon">${icon}</span>
-                <span class="name">${file.name}</span>
+                <span class="name">${escapeHtml(file.name)}</span>
                 ${sizeText}
-                <span class="file-path">${file.path}</span>
+                <span class="file-path">${escapeHtml(file.path)}</span>
             </li>
         `;
     });
