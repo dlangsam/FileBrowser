@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http.Features;
 using TestProject_MapLarge.Configuration;
+using TestProject_MapLarge.Services;
+using TestProject_MapLarge.Services.MultiStorage;
 
 namespace TestProject {
     public class Program {
@@ -8,11 +10,20 @@ namespace TestProject {
 
             // Add services to the container.
 
+            builder.Services.AddScoped<IFileUploadService<FileUploadResult>, FileUploadService>();
+
+            // The two storage strategies; the selector picks one by name
+            builder.Services.AddScoped<Storages.InternalStorage>();
+            builder.Services.AddScoped<Storages.ExternalStorage>();
+            builder.Services.AddScoped<StorageSelector>();
+            builder.Services.AddScoped<StorageContext>();
+
             builder.Services.AddControllers();
 
             // Configure FileSystem options from appsettings.json
             builder.Services.Configure<FileSystemOptions>(
                 builder.Configuration.GetSection("FileSystem"));
+
 
             // Configure form options for file upload
             builder.Services.Configure<FormOptions>(options =>
