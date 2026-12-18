@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -9,6 +9,43 @@
 <body>
     <div class="container">
         <h1>📁 File Browser</h1>
+
+        <!-- Storage selection -->
+        <section class="storage-panel" aria-labelledby="storage-heading">
+            <div class="storage-panel-head">
+                <h2 id="storage-heading" class="storage-heading">Storage location</h2>
+                <span id="storage-status" class="storage-status" role="status" aria-live="polite">No storage chosen yet</span>
+            </div>
+
+            <fieldset class="storage-options">
+                <legend class="visually-hidden">Choose where files are stored</legend>
+
+                <label class="storage-option" data-storage="InternalStorage">
+                    <input type="radio" name="storage-type" value="InternalStorage">
+                    <span class="storage-option-body">
+                        <span class="storage-option-title">Internal Storage</span>
+                        <span class="storage-option-hint">Files kept in the app's own folder</span>
+                    </span>
+                </label>
+
+                <label class="storage-option" data-storage="ExternalStorage">
+                    <input type="radio" name="storage-type" value="ExternalStorage">
+                    <span class="storage-option-body">
+                        <span class="storage-option-title">External Storage</span>
+                        <span class="storage-option-hint">Files kept on the external location</span>
+                    </span>
+                </label>
+            </fieldset>
+
+            <div id="external-path-row" class="storage-path-row" hidden>
+                <label for="external-path-input" class="storage-path-label">External folder path</label>
+                <input type="text" id="external-path-input" class="storage-path-input" placeholder="e.g. D:\Files\External" autocomplete="off">
+            </div>
+
+            <div class="storage-actions">
+                <button id="switch-storage-button" class="storage-button" type="button" disabled>Use this storage</button>
+            </div>
+        </section>
 
         <!-- Breadcrumb navigation -->
         <div id="breadcrumb" class="breadcrumb"></div>

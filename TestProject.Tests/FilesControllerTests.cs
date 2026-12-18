@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using TestProject_MapLarge.Configuration;
 using TestProject_MapLarge.Controllers;
+using TestProject_MapLarge.Services;
+using TestProject_MapLarge.Services.MultiStorage;
 
 namespace TestProject.Tests;
 
@@ -23,7 +25,10 @@ public class FilesControllerTests : IDisposable
 
         // Setup controller with test directory
         var options = Options.Create(new FileSystemOptions { HomeDirectory = _testDirectory });
-        _controller = new FilesController(options);
+        var selector = new StorageSelector(
+            new Storages.InternalStorage(options),
+            new Storages.ExternalStorage(options));
+        _controller = new FilesController(new FileUploadService(options), selector);
     }
 
     [Fact]
@@ -87,6 +92,10 @@ public class FilesControllerTests : IDisposable
         Assert.NotNull(result);
         Assert.Equal("application/octet-stream", result.ContentType);
         Assert.Equal("test.txt", result.FileDownloadName);
+
+        // The framework disposes the stream after the response; the test must too
+        // so the temporary directory can be deleted in Dispose().
+        result.FileStream.Dispose();
     }
 
     [Fact]

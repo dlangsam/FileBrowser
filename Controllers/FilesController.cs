@@ -1,8 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
-using TestProject_MapLarge.Configuration;
 using TestProject_MapLarge.Models;
 using TestProject_MapLarge.Services;
+using TestProject_MapLarge.Services.MultiStorage;
 
 namespace TestProject_MapLarge.Controllers;
 
@@ -10,24 +9,33 @@ namespace TestProject_MapLarge.Controllers;
 [Route("api/[controller]")]
 public class FilesController : ControllerBase
 {
-    private readonly string _baseDirectory;
-    private readonly FileSystemOptions _fileSystemOptions;
+    private readonly IFileUploadService<FileUploadResult> _fileUpload;
+    private readonly StorageSelector _storageSelector;
 
-    public FilesController(IOptions<FileSystemOptions> options)
+    public FilesController(
+        IFileUploadService<FileUploadResult> fileUpload,
+        StorageSelector storageSelector)
     {
-        _fileSystemOptions = options.Value;
-        _baseDirectory = _fileSystemOptions.HomeDirectory;
+        _fileUpload = fileUpload;
+        _storageSelector = storageSelector;
     }
 
     [HttpGet("browse")]
-    public IActionResult Browse([FromQuery] string? path)
+    public IActionResult Browse([FromQuery] string? path, [FromQuery] string? storage = null)
     {
+        var selectedStorage = GetStorage(storage, out var storageError);
+        if (selectedStorage == null)
+        {
+            return BadRequest(new { error = storageError });
+        }
+
+        var baseDirectory = Path.GetFullPath(selectedStorage.RootPath);
         var directoryPath = string.IsNullOrEmpty(path)
-            ? _baseDirectory
-            : Path.Combine(_baseDirectory, path);
+            ? baseDirectory
+            : Path.Combine(baseDirectory, path);
 
         // SECURITY: Validate path to prevent directory traversal attacks
-        var validator = new PathValidator(_baseDirectory);
+        var validator = new PathValidator(baseDirectory);
         if (!validator.IsPathSafe(directoryPath))
         {
             return StatusCode(403, new { error = "Access denied: Invalid path" });
@@ -92,18 +100,26 @@ public class FilesController : ControllerBase
     }
 
     [HttpGet("download")]
-    public IActionResult Download([FromQuery] string path)
+    public IActionResult Download([FromQuery] string path, [FromQuery] string? storage = null)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
             return BadRequest(new { error = "Path parameter is required" });
         }
 
+        var selectedStorage = GetStorage(storage, out var storageError);
+        if (selectedStorage == null)
+        {
+            return BadRequest(new { error = storageError });
+        }
+
+        var baseDirectory = Path.GetFullPath(selectedStorage.RootPath);
+
         // Combine with base directory
-        var filePath = Path.Combine(_baseDirectory, path);
+        var filePath = Path.Combine(baseDirectory, path);
 
         // SECURITY: Validate path
-        var validator = new PathValidator(_baseDirectory);
+        var validator = new PathValidator(baseDirectory);
         if (!validator.IsPathSafe(filePath))
         {
             return StatusCode(403, new { error = "Access denied: Invalid path" });
@@ -125,96 +141,60 @@ public class FilesController : ControllerBase
     }
 
     [HttpPost("upload")]
-    public async Task<IActionResult> Upload([FromForm] IFormFile file, [FromForm] string? path)
+    public async Task<IActionResult> Upload(
+        [FromForm] IFormFile file,
+        [FromForm] string? path,
+        [FromForm] string? storage = null)
     {
-        if (file == null || file.Length == 0)
+        var selectedStorage = GetStorage(storage, out var storageError);
+        if (selectedStorage == null)
         {
-            return BadRequest(new { error = "No file provided" });
+            return BadRequest(new { error = storageError });
         }
 
-        // Validate file size
-        if (file.Length > _fileSystemOptions.MaxUploadSizeBytes)
+        var result = await _fileUpload.UploadAsync(file, path, selectedStorage);
+
+        if (!result.Succeeded)
         {
-            var maxSizeMB = _fileSystemOptions.MaxUploadSizeBytes / (1024 * 1024);
-            return BadRequest(new { error = $"File size exceeds maximum allowed size of {maxSizeMB} MB" });
-        }
-
-        // Validate file extension
-        var extension = Path.GetExtension(file.FileName).ToLower();
-        if (!_fileSystemOptions.AllowedExtensions.Contains(extension))
-        {
-            return BadRequest(new {
-                error = $"File type '{extension}' is not allowed",
-                allowedTypes = string.Join(", ", _fileSystemOptions.AllowedExtensions)
-            });
-        }
-
-        // Build target directory path
-        var targetDirectory = string.IsNullOrEmpty(path)
-            ? _baseDirectory
-            : Path.Combine(_baseDirectory, path);
-
-        // SECURITY: Validate path
-        var validator = new PathValidator(_baseDirectory);
-        if (!validator.IsPathSafe(targetDirectory))
-        {
-            return StatusCode(403, new { error = "Access denied: Invalid path" });
-        }
-
-        // Check if directory exists
-        if (!Directory.Exists(targetDirectory))
-        {
-            return NotFound(new { error = "Directory not found" });
-        }
-
-        // Sanitize filename
-        var sanitizedFileName = SanitizeFileName(file.FileName);
-        var targetFilePath = Path.Combine(targetDirectory, sanitizedFileName);
-
-        // Handle duplicate filenames
-        if (System.IO.File.Exists(targetFilePath))
-        {
-            var nameWithoutExt = Path.GetFileNameWithoutExtension(sanitizedFileName);
-            var ext = Path.GetExtension(sanitizedFileName);
-            var counter = 1;
-
-            while (System.IO.File.Exists(targetFilePath))
+            var statusCode = result.Status switch
             {
-                sanitizedFileName = $"{nameWithoutExt}_{counter}{ext}";
-                targetFilePath = Path.Combine(targetDirectory, sanitizedFileName);
-                counter++;
-            }
+                FileUploadStatus.NoFile => StatusCodes.Status400BadRequest,
+                FileUploadStatus.FileTooLarge => StatusCodes.Status413PayloadTooLarge,
+                FileUploadStatus.ExtensionNotAllowed => StatusCodes.Status415UnsupportedMediaType,
+                FileUploadStatus.InvalidPath => StatusCodes.Status403Forbidden,
+                FileUploadStatus.DirectoryNotFound => StatusCodes.Status404NotFound,
+                _ => StatusCodes.Status400BadRequest
+            };
+
+            return StatusCode(statusCode, result);
         }
 
-        // Save file
-        using (var stream = new FileStream(targetFilePath, FileMode.Create))
-        {
-            await file.CopyToAsync(stream);
-        }
-
-        return Ok(new
-        {
-            message = "File uploaded successfully",
-            fileName = sanitizedFileName,
-            path = string.IsNullOrEmpty(path) ? sanitizedFileName : Path.Combine(path, sanitizedFileName)
-        });
+        return Ok(result);
     }
 
     [HttpGet("search")]
-    public IActionResult Search([FromQuery] string query, [FromQuery] string? path)
+    public IActionResult Search([FromQuery] string query, [FromQuery] string? path, [FromQuery] string? storage = null)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
             return BadRequest(new { error = "Query parameter is required" });
         }
 
+        var selectedStorage = GetStorage(storage, out var storageError);
+        if (selectedStorage == null)
+        {
+            return BadRequest(new { error = storageError });
+        }
+
+        var baseDirectory = Path.GetFullPath(selectedStorage.RootPath);
+
         // Build search directory path
         var searchDirectory = string.IsNullOrEmpty(path)
-            ? _baseDirectory
-            : Path.Combine(_baseDirectory, path);
+            ? baseDirectory
+            : Path.Combine(baseDirectory, path);
 
         // SECURITY: Validate path
-        var validator = new PathValidator(_baseDirectory);
+        var validator = new PathValidator(baseDirectory);
         if (!validator.IsPathSafe(searchDirectory))
         {
             return StatusCode(403, new { error = "Access denied: Invalid path" });
@@ -228,7 +208,7 @@ public class FilesController : ControllerBase
 
         // Search recursively
         var results = new List<FileItemDto>();
-        SearchRecursive(searchDirectory, query.ToLower(), path ?? string.Empty, results);
+        SearchRecursive(searchDirectory, query.ToLower(), path ?? string.Empty, results, baseDirectory);
 
         return Ok(new SearchResponse
         {
@@ -240,7 +220,7 @@ public class FilesController : ControllerBase
     }
 
     // Recursive search helper
-    private void SearchRecursive(string directory, string query, string relativePath, List<FileItemDto> results)
+    private void SearchRecursive(string directory, string query, string relativePath, List<FileItemDto> results, string baseDirectory)
     {
         try
         {
@@ -252,7 +232,7 @@ public class FilesController : ControllerBase
                 {
                     var itemRelativePath = string.IsNullOrEmpty(relativePath)
                         ? fileInfo.Name
-                        : Path.Combine(relativePath, Path.GetRelativePath(Path.Combine(_baseDirectory, relativePath), file));
+                        : Path.Combine(relativePath, Path.GetRelativePath(Path.Combine(baseDirectory, relativePath), file));
 
                     results.Add(new FileItemDto
                     {
@@ -273,7 +253,7 @@ public class FilesController : ControllerBase
                 {
                     var itemRelativePath = string.IsNullOrEmpty(relativePath)
                         ? dirInfo.Name
-                        : Path.Combine(relativePath, Path.GetRelativePath(Path.Combine(_baseDirectory, relativePath), dir));
+                        : Path.Combine(relativePath, Path.GetRelativePath(Path.Combine(baseDirectory, relativePath), dir));
 
                     results.Add(new FileItemDto
                     {
@@ -289,7 +269,7 @@ public class FilesController : ControllerBase
                 var subRelativePath = string.IsNullOrEmpty(relativePath)
                     ? dirInfo.Name
                     : Path.Combine(relativePath, dirInfo.Name);
-                SearchRecursive(dir, query, subRelativePath, results);
+                SearchRecursive(dir, query, subRelativePath, results, baseDirectory);
             }
         }
         catch (UnauthorizedAccessException)
@@ -299,6 +279,26 @@ public class FilesController : ControllerBase
         catch (DirectoryNotFoundException)
         {
             // Skip directories that were deleted during enumeration
+        }
+    }
+
+    private IStorage? GetStorage(string? storage, out string? error)
+    {
+        error = null;
+
+        try
+        {
+            return _storageSelector.SelectStorage(storage);
+        }
+        catch (ArgumentException)
+        {
+            error = $"Unknown storage '{storage}'";
+            return null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            error = ex.Message;
+            return null;
         }
     }
 

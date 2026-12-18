@@ -14,6 +14,7 @@
     <Compile Remove="TestProject.Tests/**" />
     <EmbeddedResource Remove="TestProject.Tests/**" />
     <None Remove="TestProject.Tests/**" />
+    <Content Remove="TestProject.Tests/**" />
   </ItemGroup>
 
 </Project>
